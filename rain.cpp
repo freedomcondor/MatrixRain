@@ -5,6 +5,60 @@
 #include <vector>
 using namespace std;
 
+int loc_print(int row, int col, char ch, int level);
+
+// ---------- window ----------------
+
+class Window {
+	// 使用 row/col 坐标系：posX 为列（从 1 开始），posY 为行（从 1 开始）
+	public:
+	int height;
+	int width;
+	int posX;
+	int posY;
+
+	Window(int h = 3, int w = 10, int x = 1, int y = 1)
+		: height(h), width(w), posX(x), posY(y) {}
+
+	// draw border: horizontal with '=', vertical with '|'
+	void draw()
+	{
+		// top and bottom
+		for (int c = 0; c < width; ++c) {
+			int col = posX + c;
+			loc_print(posY, col, '=', 4);                     // top
+			loc_print(posY + height - 1, col, '=', 4);        // bottom
+		}
+		// left and right (between top and bottom)
+		for (int r = 1; r < height - 1; ++r) {
+			int row = posY + r;
+			loc_print(row, posX, '|', 4);                     // left
+			loc_print(row, posX + width - 1, '|', 4);         // right
+		}
+	}
+};
+
+// 全局 windows 向量（已存在于文件中）
+std::vector<Window> windows;
+
+// 新增：用于控制 loc_print 是否忽略 windows 覆盖检测
+bool g_force_window_draw = false;
+// 原型，定义在 Window 类之后
+bool is_covered_by_window(int row, int col);
+
+// 定义：检查指定行列是否被任一窗口覆盖（包含边框区域）
+bool is_covered_by_window(int row, int col)
+{
+	for (const auto &w : windows) {
+		// 窗口覆盖区域是从 posY .. posY+height-1（行），posX .. posX+width-1（列）
+		if (row >= w.posY && row <= (w.posY + w.height - 1) &&
+			col >= w.posX && col <= (w.posX + w.width - 1)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 // ---------- terminal cursor and screen ----------------
 int clear_screen()
 {
@@ -14,6 +68,10 @@ int clear_screen()
 
 int loc_print(int row, int col, char ch, int level)
 {
+	// 如果当前不是强制绘制窗口，并且该位置被某个窗口覆盖，则不绘制
+	if (!g_force_window_draw && is_covered_by_window(row, col))
+		return 0;
+
 	switch (level) {
 		/*
 		case 0 : cout << "\033[1;37m"; break;  // high light white
@@ -176,6 +234,11 @@ int main(int argc, char** argv)
 	for (int i = 0; i < lineNumber; i++)
 		line[i] = new Line(screen_width, screen_height, line_short_limit, line_long_limit, steptime_short_limit, steptime_long_limit, log); // 传递 log
 
+	// 新增：创建若干 window 实例
+	windows.emplace_back(6, 30, 5, 3);    // height, width, posX, posY
+	windows.emplace_back(8, 40, 50, 6);
+	windows.emplace_back(5, 20, 100, 10);
+
 	while (1)
 	{
 		// find shortest time left
@@ -186,6 +249,13 @@ int main(int argc, char** argv)
 
 		for (int i = 0; i < lineNumber; i++)
 			line[i]->step(min_time_left);
+
+		// 每一步绘制所有窗口边框（先切换到强制绘制窗口模式）
+		g_force_window_draw = true;
+		for (auto &w : windows)
+			w.draw();
+		g_force_window_draw = false;
+
 		cout << "\033[1;1H" << endl;
 
 		usleep(min_time_left);
