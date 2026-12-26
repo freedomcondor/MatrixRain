@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# GNOME Window Control monitor indexes; check them with `wctl monitors`.
+monitor_a=${MATRIX_MONITOR_A:-0}
+monitor_b=${MATRIX_MONITOR_B:-1}
+
+if ! command -v wctl >/dev/null 2>&1; then
+    echo "matrix-wayland: wctl is missing. Install/enable GNOME Window Control first." >&2
+    exit 1
+fi
+if ! command -v matrix_with_sleep >/dev/null 2>&1; then
+    echo "matrix-wayland: matrix_with_sleep is not on PATH." >&2
+    exit 1
+fi
+
+launch_on_monitor() {
+    local title=$1 monitor=$2 window_id
+    # Let the window manager finish moving/fullscreening the terminal before
+    # matrix_with_sleep samples `tput cols` and `tput lines`.
+    gnome-terminal --wait --title="$title" -- bash -c 'sleep 1; exec matrix_with_sleep' &
+    window_id=$(wctl wait -t "$title" --timeout 15)
+    wctl move-to-monitor "$window_id" "$monitor"
+    wctl fullscreen "$window_id"
+}
+
+launch_on_monitor "Matrix A" "$monitor_a" && launch_on_monitor "Matrix B" "$monitor_b"
+
+exit

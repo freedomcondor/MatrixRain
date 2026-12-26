@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -u
+
+export PATH="/home/harry/.local/bin:/usr/local/bin:/usr/bin:/bin"
+log_file="$HOME/.cache/matrix-autostart.log"
+mkdir -p "$HOME/.cache"
+exec >>"$log_file" 2>&1
+
+for attempt in {1..60}; do
+    if wctl monitors >/dev/null 2>&1; then
+        exec /usr/local/bin/matrix
+    fi
+    sleep 1
+done
+
+printf '%s\n' 'Matrix autostart timed out waiting for GNOME Window Control.'
+exit 1
